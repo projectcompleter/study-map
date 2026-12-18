@@ -43,6 +43,11 @@ h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
 .app{display:flex;flex-direction:column;height:100%}
 .topbar{display:flex;align-items:center;gap:18px;padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:12px}
+button.brand{border:0;background:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;max-width:min(52vw,400px);border-radius:12px}
+button.brand:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.brand .bt{display:block;min-width:0}.brand .bt b,.brand .bt small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.brand:hover .bt small{color:var(--accent)}
+body.is-home #nav,body.is-home #hrs,body.is-home #mi-log,body.is-home [data-act="backup"]{display:none}
 .mark{width:34px;height:34px;flex:none}
 .brand b{font:800 20px/1 var(--f-display);letter-spacing:-.02em;display:block}
 .brand small{font:500 11px/1.2 var(--f-mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
@@ -118,10 +123,10 @@ h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
 @media (max-width:700px){.topbar{padding:10px 14px;gap:10px}.tb-r{margin-left:0;width:100%}}
 </style>
 <header class="topbar">
-  <div class="brand">
+  <button class="brand" id="brand" data-act="home" aria-label="All subjects" title="All subjects">
     <svg class="mark" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="9" fill="var(--ink)"/><path d="M8 24 L15 14 L21 19 L27 9" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="24" r="2.6" fill="var(--bg)"/><circle cx="15" cy="14" r="2.6" fill="var(--bg)"/><circle cx="21" cy="19" r="2.6" fill="var(--bg)"/><circle cx="27" cy="9" r="2.6" fill="var(--accent)"/></svg>
-    <div><b>Study map</b><small>Cybersecurity</small></div>
-  </div>
+    <span class="bt"><b id="brand-b">Study map</b><small id="brand-s">Personal study</small></span>
+  </button>
   <nav class="tnav-w" id="nav" aria-label="Sections"></nav>
   <div class="tb-r"><button class="hrs pat" id="hrs" data-act="rank" aria-label="Total time studied"></button><div class="menu-w"><button class="hb" id="menu-btn" aria-label="Menu" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 18 18" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12"/></svg></button>
     <div class="menu-pop" id="menu-pop" role="menu"><button class="mi" role="menuitem" data-act="nav" data-view="log" id="mi-log"></button><button class="mi" role="menuitem" data-act="backup">Backup and restore</button><button class="mi" role="menuitem" data-act="datafolder">Data folder</button></div></div></div>
@@ -464,7 +469,7 @@ function normUrl(u){u=String(u||'').trim();if(!u)return'';if(/^http:\/\//i.test(
 function host(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return''}}
 
 /* ---------- ranks ---------- */
-const RANKS=[
+const RANKS_CYBER=[
  {name:'Ping',h:0,c1:'#4A5568',c2:'#1F2733',ink:'#F1F5F9',p:'none',g:0,blurb:'Every network starts with a single packet. You are on the wire.'},
  {name:'Packet Sniffer',h:5,c1:'#0D9488',c2:'#0F3F3D',ink:'#F0FDFA',p:'dots',g:0,blurb:'You can finally see what is moving across the wire.'},
  {name:'Port Scanner',h:15,c1:'#2563EB',c2:'#1E3A8A',ink:'#EFF6FF',p:'grid',g:0,blurb:'Doors, windows, services. You know where to knock.'},
@@ -476,6 +481,10 @@ const RANKS=[
  {name:'Kernel Ghost',h:400,c1:'#0891B2',c2:'#A21CAF',ink:'#FFFFFF',p:'aurora',g:26,blurb:'Deep in the stack and barely a trace left behind.'},
  {name:'Root',h:600,c1:'#FDE68A',c2:'#B45309',ink:'#2B1500',p:'gold',g:30,blurb:'uid=0. There is nothing left to escalate to.'}
 ];
+const GN=['Newcomer','Explorer','Apprentice','Student','Practitioner','Adept','Scholar','Expert','Master','Sage'];
+const GB=['Every subject starts with curiosity. You have begun.','You are finding your way around.','The basics are no longer strange.','Study has become a habit.','You can put what you know to use.','The hard parts are starting to feel natural.','You see how the pieces connect.','People come to you to ask how it works.','Deep, steady and hard to rattle.','You have earned the long view.'];
+const RANKS_GENERAL=RANKS_CYBER.map((r,i)=>Object.assign({},r,{name:GN[i],blurb:GB[i]}));
+let RANKS=RANKS_CYBER;
 function rankOf(m){let r=0;RANKS.forEach((x,i)=>{if(m>=x.h*60)r=i});return r}
 function rankStyle(i){const x=RANKS[i];return `--b1:${x.c1};--b2:${x.c2};--bink:${x.ink};--glow:${x.g}px`}
 function emblem(i,sz,onGrad){
@@ -524,49 +533,24 @@ function burst(cols){
 }
 
 /* ---------- persistence ---------- */
-function setSave(m){saveMsg=m;const e=$('#savestate');if(e)e.textContent=m}
+let LIB=null,cur=null,curDoc=null,homeTok=0;
+const subjDoc=id=>'subject-'+id;
+function setSave(){}
 function touch(){
   if(!S)return;S.updatedAt=Date.now();
-  if(!DESK)try{localStorage.setItem(STORE,JSON.stringify(S))}catch(e){}
   if(!loaded)return;
-  setSave(cloud?'Saving…':'Saved in this browser');clearTimeout(saveT);saveT=setTimeout(flush,600);ui._pend=true;
+  clearTimeout(saveT);saveT=setTimeout(flush,600);ui._pend=true;
 }
-async function flush(){
-  ui._pend=false;if(!cloud)return;
-  try{await cloud.ref.set({json:JSON.stringify(S),updatedAt:S.updatedAt});setSave('Saved')}catch(e){setSave('Saved in this browser')}
+function flush(){
+  ui._pend=false;if(!S||!curDoc)return;
+  return SD.write(curDoc,JSON.stringify(S),S.updatedAt).catch(()=>{});
 }
-async function initCloud(){
-  const to=new Promise(r=>setTimeout(()=>r('timeout'),12000));
-  try{
-    const work=(async()=>{
-      const db=await claude.use('db'),user=await claude.use('user');
-      if(!db||!user)return null;
-      const id=await user.id();
-      const ref=db.doc('data/users/'+id+'/main');
-      const snap=await ref.get();
-      return {ref,snap};
-    })();
-    const r=await Promise.race([work,to]);
-    if(r&&r!=='timeout'){
-      const {ref,snap}=r;
-      if(snap.exists){
-        const d=snap.data();let remote=null;try{remote=JSON.parse(d.json)}catch(e){}
-        if(remote&&remote.v===1){
-          cloud={ref};
-          if((remote.updatedAt||0)>=(S.updatedAt||0)&&!ui._dirty){S=remote;reindex();ensureRank();if(!DESK)try{localStorage.setItem(STORE,JSON.stringify(S))}catch(e){}}
-          else {touch()}
-        }
-      }else if(!(snap.metadata&&snap.metadata.fromCache)){cloud={ref}}
-    }
-  }catch(e){}
-  loaded=true;
-  if(cloud){setSave('Saved');if(S.updatedAt&&!S.example)flush()}else setSave('Saved in this browser');
-  renderAll();if(ui.open)renderDrawer();
+function loadLib(){
+  let j=null;try{j=JSON.parse(SD.readSync('subjects')||'null')}catch(e){}
+  LIB=j&&j.v===2?j:{v:2,updatedAt:0,subjects:[]};
 }
-function load(){
-  let local=null;try{local=JSON.parse((DESK?SD.readSync():localStorage.getItem(STORE))||'null')}catch(e){}
-  S=local&&local.v===1?local:seed();reindex();ensureRank();S.cats.forEach(c=>{if(!c.parent)ui.exp.add(c.id)});
-}
+function saveLib(){LIB.updatedAt=Date.now();SD.write('subjects',JSON.stringify(LIB),LIB.updatedAt).catch(()=>{})}
+function blank(){return {v:1,example:false,nextN:1,cats:[],items:[],updatedAt:Date.now(),rankSeen:0}}
 
 /* ---------- mutations ---------- */
 function mutate(fn,opts){ui._dirty=true;fn();reindex();touch();if(!opts||!opts.soft)renderAll();else softRender()}
@@ -846,7 +830,7 @@ function detailHTML(it){
     <div class="drop" id="d-drop" data-act="pickfile" tabindex="0" role="button" aria-label="Attach files"><span>Drop files here or <u>choose files</u></span></div>
     <input type="file" id="d-file" multiple hidden></div>`;
 }
-function renderDrawer(){
+function renderDrawer(){if(!S)return;
   const d=$('#dr'),it=ui.open&&item(ui.open);
   if(!it||ui.view==='browse'){d.classList.remove('show');d.innerHTML='';return}
   d.innerHTML=`<div class="dr-h"><span class="code">${codeOf(it)} · ${esc(catPath(it.cat))}</span><button class="btn sm ghost" data-act="close-dr" aria-label="Close details">Close</button></div>
@@ -855,7 +839,7 @@ function renderDrawer(){
   d.classList.add('show');autoGrow($('#d-title'));renderPick();
 }
 function keepScroll(fn){const m=$('#main'),y=m.scrollTop;fn();m.scrollTop=y}
-function refreshOpen(){if(ui.view==='browse')keepScroll(renderBody);else renderDrawer()}
+function refreshOpen(){if(!S)return;if(ui.view==='browse')keepScroll(renderBody);else renderDrawer()}
 function autoGrow(t){if(!t)return;t.style.height='auto';t.style.height=t.scrollHeight+'px'}
 function renderPick(){
   const it=ui.open&&item(ui.open),box=$('#d-pick'),q=($('#d-pq')||{value:''}).value.trim().toLowerCase();if(!it||!box)return;
@@ -901,8 +885,9 @@ function backupModal(){
 }
 
 /* ---------- render orchestration ---------- */
-function renderAll(){const m=$('#main'),y=m.scrollTop;renderTop();renderMain();m.scrollTop=y}
+function renderAll(){if(!S)return;const m=$('#main'),y=m.scrollTop;renderTop();renderMain();m.scrollTop=y}
 function softRender(){
+  if(!S)return;
   renderTop();
   if(ui.view==='browse'&&ui.open){const it=item(ui.open),r=document.querySelector('.row.open .rt');if(r&&it)r.textContent=it.title;return}
   const y=$('#main').scrollTop;renderMain();$('#main').scrollTop=y;
@@ -921,6 +906,12 @@ document.addEventListener('click',e=>{
   if(a==='check'){e.stopPropagation();const it=item(id);if(!it)return;if(it.status==='done')setStatus(it,'todo');else setStatus(it,'done');return}
   if(a==='start'){e.stopPropagation();setStatus(item(id),'doing');return}
   if(a==='open'){openItem(id);return}
+  if(a==='home'){goHome();return}
+  if(a==='subj'){enterSubject(id);return}
+  if(a==='subj-new'){subjModal(null);return}
+  if(a==='subj-edit'){e.stopPropagation();subjModal(id);return}
+  if(a==='subj-save'){saveSubj();return}
+  if(a==='subj-del'){delSubj(t,id);return}
   if(a==='nav'){go(t.dataset.view,t.dataset.cat);return}
   if(a==='browse'){go('browse',t.dataset.cat);return}
   if(a==='view-rm'){go('roadmap',ui.cat);return}
@@ -975,7 +966,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if($('#rankup').classList.contains('show')){closeRankup();return}if($('#menu-pop').classList.contains('show')){closeMenu();return}if($('#mod-bg').classList.contains('show'))closeModal();else if(ui.open)closeDrawer()}
   if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('rh')&&e.target===document.activeElement){e.preventDefault();openItem(e.target.dataset.id)}
   if((e.key==='Enter'||e.key===' ')&&(e.target.id==='d-drop'||e.target.id==='m-drop')){e.preventDefault();e.target.click()}
-  if(e.key==='Enter'&&e.target.id==='m-name'){e.preventDefault();saveCat()}
+  if(e.key==='Enter'&&e.target.id==='m-name'){e.preventDefault();if(modalCtx&&modalCtx.subj)saveSubj();else saveCat()}
   if(e.key==='Enter'&&(e.target.id==='d-lu'||e.target.id==='d-ll')){e.preventDefault();addLink()}
   if(e.key==='Enter'&&e.target.id==='d-title'){e.preventDefault();e.target.blur()}
 });
@@ -1032,36 +1023,112 @@ function addLink(){
   mutate(()=>{it.links.push({label:lab,url})},{soft:true});refreshOpen();flashSaved();
 }
 
+/* ---------- subjects ---------- */
+function enterSubject(id){
+  const sb=LIB.subjects.find(x=>x.id===id);if(!sb)return;
+  const name=subjDoc(id);let j=null;try{j=JSON.parse(SD.readSync(name)||'null')}catch(e){}
+  let fresh=false;
+  if(!(j&&j.v===1)){
+    if(Date.now()-(sb.created||0)>120000){toast("This subject's data has not arrived from Google Drive yet. Give it a minute and try again.");return}
+    j=blank();fresh=true;
+  }
+  closeModal();typing=null;dlvId=null;pendingDelete=null;
+  S=j;cur=sb;curDoc=name;RANKS=sb.theme==='cyber'?RANKS_CYBER:RANKS_GENERAL;
+  reindex();ensureRank();
+  Object.assign(ui,{view:'browse',cat:'all',type:'all',q:'',connect:false,from:null,open:null,draftTitle:'',_dirty:false,_pend:false});
+  ui.exp=new Set();S.cats.forEach(c=>{if(!c.parent)ui.exp.add(c.id)});
+  loaded=true;homeTok++;document.body.classList.remove('is-home');
+  document.title=sb.name+' · Study Map';$('#brand-b').textContent=sb.name;$('#brand-s').textContent='‹ All subjects';
+  if(fresh)touch();
+  renderAll();renderDrawer();$('#main').scrollTop=0;
+}
+function goHome(){
+  if(S){try{commitTyping()}catch(e){}if(ui._pend){clearTimeout(saveT);flush()}}
+  closeModal();closeMenu();S=null;cur=null;curDoc=null;loaded=false;M=new Map();ui.open=null;ui._pend=false;pendingDelete=null;
+  const d=$('#dr');d.classList.remove('show');d.innerHTML='';
+  document.body.classList.add('is-home');renderHome();$('#main').scrollTop=0;
+}
+function rankIn(sb,m){const L=sb.theme==='cyber'?RANKS_CYBER:RANKS_GENERAL;let r=0;L.forEach((x,k)=>{if(m>=x.h*60)r=k});return L[r].name}
+function renderHome(){
+  const m=$('#main'),tok=++homeTok;
+  document.title='Study Map';$('#brand-b').textContent='Study map';$('#brand-s').textContent='Personal study';
+  const draw=st=>{
+    if(tok!==homeTok||S)return;
+    const subs=LIB.subjects;let tot=0;
+    const tiles=subs.map((sb,i)=>{
+      const s=st&&st[subjDoc(sb.id)],n=s?s.total:0,dn=s?s.done:0,mins=s?s.mins:0,p=n?dn/n:0;tot+=mins;
+      return `<div class="cat-tile" style="--c:${sb.color};--i:${i}"><button class="tc-main" data-act="subj" data-id="${sb.id}" aria-label="Open ${esc(sb.name)}">
+       <span class="tc-ring">${ring(p,sb.color)}<b>${Math.round(p*100)}%</b></span><span class="tc-name">${esc(sb.name)}</span>
+       <span class="tc-meta">${s?(n?`${dn} of ${n} done${mins?' · '+fmtMins(mins):''}`:'Nothing added yet'):'&nbsp;'}</span>${s?`<span class="tc-todo">${esc(rankIn(sb,mins))}</span>`:''}</button>
+       <button class="mini tc-edit" data-act="subj-edit" data-id="${sb.id}" title="Edit ${esc(sb.name)}" aria-label="Edit ${esc(sb.name)}">${IC.edit}</button></div>`}).join('');
+    const line=!subs.length?'Add your first subject. Each one gets its own categories, tasks and hours.':(st&&tot?fmtMins(tot)+' studied across '+subs.length+' subject'+(subs.length>1?'s':''):'');
+    m.innerHTML=`<div class="wrap"><div class="top"><div class="ttl"><div class="crumb mono">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div><h1>What do you want to study?</h1>${line?`<div class="prog"><span>${esc(line)}</span></div>`:''}</div></div>
+     <div class="tiles-c">${tiles}<button class="cat-tile addt" style="--i:${subs.length}" data-act="subj-new"><span class="plus">${IC.plus}</span>Add a subject</button></div></div>`;
+  };
+  draw(null);
+  SD.stats(LIB.subjects.map(x=>subjDoc(x.id))).then(draw).catch(()=>{});
+}
+function subjModal(id){
+  const sb=id?LIB.subjects.find(x=>x.id===id):null;
+  modalCtx={id,subj:true,color:sb?sb.color:COLORS[LIB.subjects.length%COLORS.length]};
+  modal(`<h2>${sb?'Edit subject':'New subject'}</h2>
+   <div class="fld"><label for="m-name">Name</label><input id="m-name" value="${esc(sb?sb.name:'')}" placeholder="For example Japanese" maxlength="40" autocomplete="off"></div>
+   <div class="fld"><span class="lb">Color</span><div class="sw" id="m-sw">${COLORS.map(k=>`<button style="--c:${k}" data-act="swatch" data-c="${k}" class="${modalCtx.color===k?'on':''}" aria-label="Color ${k}"></button>`).join('')}</div></div>
+   <div class="acts">${sb?`<button class="btn ghost" style="margin-right:auto;color:var(--danger)" data-act="subj-del" data-id="${sb.id}">Delete subject</button>`:''}<button class="btn" data-act="modal-close">Cancel</button><button class="btn pri" data-act="subj-save">Save</button></div>`);
+}
+function saveSubj(){
+  const name=$('#m-name').value.trim();if(!name){$('#m-name').focus();return}
+  const id=modalCtx.id;
+  if(id){const sb=LIB.subjects.find(x=>x.id===id);if(sb){sb.name=name;sb.color=modalCtx.color}}
+  else{
+    const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24)||'subject';
+    LIB.subjects.push({id:slug+'-'+Math.random().toString(36).slice(2,6),name,theme:'general',color:modalCtx.color,created:Date.now()});
+  }
+  saveLib();closeModal();flashSaved();renderHome();
+}
+function delSubj(t,id){
+  const sb=LIB.subjects.find(x=>x.id===id);if(!sb)return;
+  if(pendingDelete!=='subj'+id){pendingDelete='subj'+id;t.textContent='Click again to delete "'+sb.name+'" and everything in it';t.classList.add('warn');return}
+  pendingDelete=null;SD.archive(subjDoc(id));
+  LIB.subjects=LIB.subjects.filter(x=>x.id!==id);saveLib();closeModal();renderHome();toast('Subject deleted. A backup copy is in your backups folder.');
+}
+
 /* ---------- desktop extras ---------- */
-function applyExternal(json,note){
+function applyExternal(name,json,note){
   let r=null;try{r=JSON.parse(json)}catch(e){return}
-  if(!r||r.v!==1||(r.updatedAt||0)<=(S.updatedAt||0))return;
+  if(!r)return;
+  if(name==='subjects'){
+    if(r.v!==2||(r.updatedAt||0)<=(LIB.updatedAt||0))return;
+    LIB=r;SD.ack('subjects',LIB.updatedAt);
+    if(!S){renderHome();toast(note||'Subjects updated from your other laptop')}
+    else if(!LIB.subjects.some(x=>x.id===cur.id)){goHome();toast('That subject was deleted on your other laptop')}
+    return;
+  }
+  if(!curDoc||name!==curDoc){SD.ack(name,r.updatedAt);return}   // not open right now: just take the newer copy
+  if(r.v!==1||(r.updatedAt||0)<=(S.updatedAt||0))return;
   if(typing||ui._pend){setTimeout(()=>SD.peek(),1500);return}
   S=r;reindex();ensureRank();ui._dirty=false;
   if(ui.cat!=='all'&&!catOf(ui.cat))ui.cat='all';
   if(ui.open&&!item(ui.open))ui.open=null;
   renderAll();if(ui.open)renderDrawer();
-  SD.ack(S.updatedAt);toast(note||'Updated from your other laptop');
+  SD.ack(name,S.updatedAt);toast(note||'Updated from your other laptop');
 }
 async function dataFolderModal(){
   const i=await SD.info();
   const when=i.lastSyncAt?new Date(i.lastSyncAt).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'}):'not yet';
   modal(`<h2>Data folder</h2>
-   <p class="hint" style="margin:0">Your map is saved as files here. Keep this folder inside Google Drive so it follows you to your other laptop. A copy also stays on this laptop, so you can work offline.</p>
+   <p class="hint" style="margin:0">Your subjects are saved as files here. Keep this folder inside Google Drive so it follows you to your other laptop. A copy also stays on this laptop, so you can work offline.</p>
    <div class="fld"><span class="lb">Location</span><p style="margin:0;overflow-wrap:anywhere;font-family:var(--f-mono);font-size:13px">${esc(i.dir||'')}</p>
     <p class="hint" style="margin:6px 0 0">${i.reachable?'Folder is available. Last saved there: '+esc(when)+'.':'This folder is not available right now. Your changes are kept on this laptop and will be added when it comes back.'}</p></div>
-   <p class="hint" style="margin:0">For offline use on this laptop, set Google Drive to keep this folder available offline. Automatic backups are stored in a backups folder next to your map.</p>
+   <p class="hint" style="margin:0">For offline use on this laptop, set Google Drive to keep this folder available offline. Automatic backups are stored in a backups folder next to your subjects.</p>
    <div class="acts"><button class="btn" data-act="modal-close">Close</button><button class="btn" data-act="df-open">Show in folder</button><button class="btn pri" data-act="df-change">Change folder…</button></div>`);
 }
-if(DESK){
-  SD.onExternal(applyExternal);
-  SD.onNotice(m=>toast(m));
-  window.addEventListener('beforeunload',()=>{try{commitTyping()}catch(e){}if(loaded&&S&&ui._pend){try{SD.writeSync(JSON.stringify(S),S.updatedAt)}catch(e){}}});
-}
+SD.onExternal(applyExternal);
+SD.onNotice(m=>toast(m));
+window.addEventListener('beforeunload',()=>{try{commitTyping()}catch(e){}if(loaded&&S&&curDoc&&ui._pend){try{SD.writeSync(curDoc,JSON.stringify(S),S.updatedAt)}catch(e){}}});
 
 /* ---------- boot ---------- */
-load();renderAll();setSave('Loading');
-initCloud();
+loadLib();document.body.classList.add('is-home');renderHome();
 })();
 </script>
 </body>

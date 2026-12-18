@@ -23,6 +23,12 @@ open Terminal once and run: `xattr -cr "/Applications/Study Map.app"`
 **Windows.** Run the `.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**.
 Then right-click Study Map in the Start menu and choose **Pin to taskbar**.
 
+## Updating to a newer version
+
+Download the new installer the same way and install it over the old one (on a Mac, drag it into Applications and
+choose Replace). Your subjects and files are not touched. Update **both** laptops before using them again, and do not
+reopen an old version after you have opened the new one.
+
 ## 3. First launch
 
 Choose **Use Google Drive** (or **Choose a folder** and pick My Drive). The app creates a folder named
@@ -30,6 +36,14 @@ Choose **Use Google Drive** (or **Choose a folder** and pick My Drive). The app 
 
 For offline use, in Google Drive right-click the `Study Map Data` folder and choose **Offline access, then
 Available offline**. The app also keeps its own copy on each laptop, so it always opens.
+
+## Subjects
+
+When the app opens it asks what you want to study. Each subject (Cybersecurity, Japanese, Theology, and any you add)
+is its own full study map with its own categories, tasks, hours, rank and 7-day view. Use the pencil on a subject card to
+rename, recolor or delete it, and click the subject name at the top left to return to the list.
+Each subject is saved as its own file in `Study Map Data`, so studying different subjects on different laptops never collides.
+A map from the earlier single-subject version moves into a **Cybersecurity** subject automatically.
 
 ## Moving your current map over
 
@@ -44,5 +58,4 @@ The newer change wins, and the other version is saved in `Study Map Data/backups
 
 ## For developers
 
-`app/index.html` is generated from the web version by `python3 tools/make-app.py path/to/index.html`.
-Run the app locally with `npm install` then `npm start`.
+`app/index.html` is the app page and is edited directly. Run the app locally with `npm install` then `npm start`.

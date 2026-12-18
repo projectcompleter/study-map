@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { pathToFileURL } = require('url');
-const { Store, DATA_NAME } = require('./sync');
+const { Store, DATA_NAME, INDEX } = require('./sync');
 
 if (process.env.STUDYMAP_USER_DATA) app.setPath('userData', process.env.STUDYMAP_USER_DATA);
 
@@ -69,7 +69,7 @@ function watchFolder() {
   try {
     store.ensureDir();
     watcher = fs.watch(store.dir, { persistent: false }, (_ev, name) => {
-      if (name && name !== 'data.json') return;
+      if (name && !/^(subjects|subject-[a-z0-9-]+)\.json$/.test(name)) return;
       clearTimeout(watchDebounce); watchDebounce = setTimeout(peek, 900);
     });
     watcher.on('error', () => { /* focus checks still work */ });
@@ -77,29 +77,32 @@ function watchFolder() {
 }
 function peek() {
   if (!win || !store.hasDir()) return;
-  const r = store.peek();
-  if (!r) return;
-  if (r.external) send('external', r.external, r.notice || 'Updated from your other laptop');
-  else if (r.notice) send('notice', r.notice);
+  for (const r of store.peekAll()) {
+    if (r.external) send('external', r.name, r.external, r.notice || 'Updated from your other laptop');
+    else if (r.notice) send('notice', r.notice);
+  }
 }
 
 /* ---------- IPC ---------- */
-ipcMain.on('data:readSync', (e) => {
-  try { const r = store.open(); e.returnValue = r.json; if (r.notice) setTimeout(() => send('notice', r.notice), 1200); }
+const openDoc = (name) => (name === INDEX ? store.openIndex() : store.open(name));
+ipcMain.on('data:readSync', (e, name) => {
+  try { const r = openDoc(name); e.returnValue = r.json; if (r.notice) setTimeout(() => send('notice', r.notice), 1200); }
   catch (err) { e.returnValue = null; }
 });
-ipcMain.on('data:writeSync', (e, json, updatedAt) => { try { e.returnValue = store.write(json, updatedAt); } catch (err) { e.returnValue = { ok: false }; } });
-ipcMain.handle('data:read', () => {
-  const r = store.open();
-  return r.json ? { json: r.json, updatedAt: JSON.parse(r.json).updatedAt || 0 } : null;
-});
-ipcMain.handle('data:write', (_e, json, updatedAt) => {
-  const r = store.write(json, updatedAt);
-  if (r.external) setTimeout(() => send('external', r.external, r.note), 50);
+ipcMain.on('data:writeSync', (e, name, json, updatedAt) => { try { e.returnValue = store.write(name, json, updatedAt); } catch (err) { e.returnValue = { ok: false }; } });
+ipcMain.handle('data:write', (_e, name, json, updatedAt) => {
+  const r = store.write(name, json, updatedAt);
+  if (r.external) setTimeout(() => send('external', name, r.external, r.note), 50);
   return { ok: r.ok, synced: r.synced };
 });
-ipcMain.handle('data:ack', (_e, u) => { store.ack(u); });
+ipcMain.handle('data:ack', (_e, name, u) => { store.ack(name, u); });
 ipcMain.handle('data:peek', () => { peek(); });
+ipcMain.handle('lib:stats', (_e, names) => {
+  const out = {};
+  for (const n of names || []) { try { out[n] = store.stats(n); } catch (e) { out[n] = null; } }
+  return out;
+});
+ipcMain.handle('lib:archive', (_e, name) => { store.archive(name); });
 ipcMain.handle('file:save', (_e, buf, name) => store.saveFile(buf, name));
 ipcMain.handle('file:delete', (_e, id) => { store.deleteFile(id); });
 ipcMain.handle('app:info', () => ({
