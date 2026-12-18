@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Map</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--bg:#F1F3F7;--panel:#fff;--ink:#111A2B;--muted:#5A6678;--line:#DCE1EA;--soft:#E8ECF3;--accent:#DD4B25;--on-accent:#fff;--done:#14876B;
+--f-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;--f-body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;--f-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0C121D;--panel:#141C2A;--ink:#E8EDF5;--muted:#93A0B5;--line:#26324A;--soft:#1B2536;--done:#3DC9A1;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body);-webkit-font-smoothing:antialiased}
+.card{width:min(560px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:32px;box-shadow:0 12px 40px rgba(17,26,43,.10)}
+.brand{display:flex;gap:12px;align-items:center;margin-bottom:22px}.brand b{font:800 20px/1 var(--f-display);letter-spacing:-.02em;display:block}.brand small{font:500 11px var(--f-mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+h1{font:800 28px/1.15 var(--f-display);letter-spacing:-.02em;margin:0 0 10px}p{margin:0 0 18px;color:var(--muted)}
+.opt{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:14px 16px;margin-top:10px;font:inherit;cursor:pointer}
+.opt:hover{background:var(--soft)}.opt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.opt b{display:block;font-weight:600}.opt small{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.opt.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.opt.pri small{color:rgba(255,255,255,.85)}.opt.pri:hover{filter:brightness(1.07)}
+.note{margin-top:18px;font-size:13px;color:var(--muted)}.ok{color:var(--done);font:500 12px var(--f-mono);margin-top:12px;display:none}
+</style></head><body>
+<main class="card">
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="9" fill="#111A2B"/><path d="M8 24 L15 14 L21 19 L27 9" fill="none" stroke="#DD4B25" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="24" r="2.6" fill="#F1F3F7"/><circle cx="15" cy="14" r="2.6" fill="#F1F3F7"/><circle cx="21" cy="19" r="2.6" fill="#F1F3F7"/><circle cx="27" cy="9" r="2.6" fill="#DD4B25"/></svg><div><b>Study map</b><small>Cybersecurity</small></div></div>
+  <h1>Where should your map live?</h1>
+  <p>Your study map is saved as files in a folder. Put that folder inside Google Drive and it follows you to your other laptop. A copy always stays on this laptop too, so it works offline.</p>
+  <div id="opts"></div>
+  <p class="note">Already set this up on your other laptop? Choose the same Google Drive folder here and your map will appear.</p>
+  <div class="ok" id="msg"></div>
+</main>
+<script>
+(function(){
+  var sd=window.studyDesktop,box=document.getElementById('opts');
+  function btn(cls,title,sub,mode){var b=document.createElement('button');b.className='opt '+cls;b.innerHTML='<b></b><small></small>';b.firstChild.textContent=title;b.lastChild.textContent=sub;b.onclick=function(){go(mode)};box.appendChild(b);return b}
+  function go(mode){document.getElementById('msg').style.display='block';document.getElementById('msg').textContent='Setting up…';sd.setup(mode).then(function(r){if(!r||!r.changed)document.getElementById('msg').style.display='none'})}
+  sd.setupInfo().then(function(i){
+    if(i.drive&&i.drive.length)btn('pri','Use Google Drive','Found at '+i.drive[0],'drive');
+    btn(i.drive&&i.drive.length?'':'pri','Choose a folder…',i.drive&&i.drive.length?'Pick a different folder, for example inside Google Drive':'Pick a folder inside Google Drive, for example My Drive','pick');
+    btn('','Keep it on this laptop only for now','Saved in your Documents folder. You can move it to Google Drive later from the menu.','local');
+  });
+})();
+</script></body></html>
